@@ -1,3 +1,14 @@
+[project]
+name = "aels"
+version = "1.0.0"
+description = "Automated Expenditure Labeling System: labels Status of Funds report lines and flags new and changed amounts"
+requires-python = ">=3.10"
+dependencies = [
+    "flask>=3.0",
+    "pandas>=2.0",
+    "openpyxl>=3.1",
+]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
