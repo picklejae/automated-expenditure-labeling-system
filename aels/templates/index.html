@@ -40,7 +40,7 @@
   button.ghost { background: transparent; color: var(--g0); border-color: var(--g5); }
   button:disabled { opacity: .5; cursor: default; }
 
-  .drop { border: 1px dashed var(--g5); border-radius: 2px; background: var(--g0);
+  .drop { display: block; border: 1px dashed var(--g5); border-radius: 2px; background: var(--g0);
           padding: 56px 20px; text-align: center; cursor: pointer; }
   .drop:hover, .drop.over { border-color: var(--g9); background: var(--g1); }
   .drop h2 { margin: 0 0 6px; font-size: 16px; font-weight: 650; }
@@ -106,6 +106,14 @@
   .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--g9);
            color: var(--g0); padding: 10px 16px; border-radius: 2px; font-size: 13px; max-width: calc(100% - 32px); }
   .toast.error { background: var(--attn); }
+  .demo { background: var(--warn-bg); border: 1px solid var(--warn); color: var(--g9); border-radius: 2px;
+          padding: 10px 14px; margin-bottom: 16px; font-size: 13px; display: flex; flex-wrap: wrap; gap: 6px 14px;
+          align-items: center; justify-content: space-between; }
+  .demo b { color: var(--warn); }
+  .demo button { padding: 4px 10px; font-size: 12.5px; }
+  .samples { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; justify-content: center; margin-top: 14px; }
+  .samples .label { margin-right: 4px; }
+  .steps { color: var(--g5); font-size: 12.5px; text-align: center; margin-top: 8px; }
   @media (max-width: 860px) { .layout { grid-template-columns: minmax(0, 1fr); } main { padding-inline: 16px; } header { padding-inline: 16px; } .stats { grid-template-columns: repeat(2, 1fr); } }
 </style>
 </head>
@@ -119,11 +127,25 @@
 </header>
 
 <main>
+  {% if hosted %}
+  <div class="demo" id="demo">
+    <span><b>Demo.</b> Try it with the sample reports below. Please don't upload real financial data. Labels you make are remembered in this browser only; nothing is stored on the server.</span>
+    <button id="forget" type="button">Clear my labels</button>
+  </div>
+  {% endif %}
   <label class="drop" id="drop">
     <input type="file" id="file" accept=".xlsx" hidden>
     <h2>Drop a SOF report (.xlsx) here</h2>
     <p>or click to choose a file</p>
   </label>
+  <div id="samples-box">
+    <div class="samples">
+      <span class="label">Try a sample</span>
+      <button type="button" class="sample" data-file="SOF_period1.xlsx">1 · First report</button>
+      <button type="button" class="sample" data-file="SOF_period2.xlsx">2 · Two weeks later</button>
+    </div>
+    <div class="steps">Open sample 1 and label a few lines, then open sample 2: the lines you labeled are filled in, and new or changed lines are flagged.</div>
+  </div>
 
   <div id="workspace" class="hidden">
     <div class="stats">
@@ -164,7 +186,36 @@
 </main>
 
 <script>
+const HOSTED = {{ "true" if hosted else "false" }};
+const EXCLUDED = "Not our unit";
+const MEM_KEY = "aels-memory-v1";
+const SUBTITLE = document.getElementById("subtitle").textContent;
 const state = { sessionId: null, items: [], sections: [], tab: "needs", filename: "" };
+
+// ---------- hosted mode: label memory kept in this browser ----------
+function loadMemory() {
+  try { const m = JSON.parse(localStorage.getItem(MEM_KEY) || "null"); if (m && typeof m === "object") return m; } catch (e) {}
+  return { labels: [], history: [], sections: [] };
+}
+function saveMemory(m) {
+  try { localStorage.setItem(MEM_KEY, JSON.stringify(m)); } catch (e) { /* private window: memory lasts this visit only */ }
+}
+let memory = HOSTED ? loadMemory() : null;
+function rememberLabel(ci, desc, section) {
+  const row = memory.labels.find((r) => r[0] === ci && r[1] === desc);
+  if (row) row[2] = section; else memory.labels.push([ci, desc, section]);
+  saveMemory(memory);
+}
+function localSummary(items) {
+  const sections = {}; let excluded = 0;
+  for (const i of items) {
+    if (i.section === EXCLUDED) excluded += i.amount;
+    else { const k = i.section || "(unlabeled)"; sections[k] = (sections[k] || 0) + i.amount; }
+  }
+  const sorted = {}; Object.keys(sections).sort().forEach((k) => (sorted[k] = Math.round(sections[k] * 100) / 100));
+  const unit = Object.values(sorted).reduce((a, b) => a + b, 0);
+  return { totals: { sections: sorted, unit_total: Math.round(unit * 100) / 100, not_our_unit: Math.round(excluded * 100) / 100 } };
+}
 const $ = (id) => document.getElementById(id);
 const money = (n) => (n < 0 ? "-$" : "$") + Math.abs(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -192,7 +243,24 @@ $("file").addEventListener("change", (e) => e.target.files[0] && upload(e.target
 drop.addEventListener("drop", (e) => e.dataTransfer.files[0] && upload(e.dataTransfer.files[0]));
 $("new-file").addEventListener("click", () => {
   $("workspace").classList.add("hidden"); drop.classList.remove("hidden"); $("new-file").classList.add("hidden");
+  $("samples-box").classList.remove("hidden");
+  $("subtitle").textContent = SUBTITLE;
   $("file").value = "";
+});
+
+document.querySelectorAll(".sample").forEach((b) => b.addEventListener("click", async () => {
+  try {
+    const res = await fetch("/samples/" + b.dataset.file);
+    if (!res.ok) throw new Error("Couldn't load the sample report.");
+    const blob = await res.blob();
+    upload(new File([blob], b.dataset.file, { type: blob.type }));
+  } catch (err) { toast(err.message, true); }
+}));
+
+if (HOSTED) $("forget").addEventListener("click", () => {
+  if (!confirm("Forget every label and amount this browser has remembered?")) return;
+  memory = { labels: [], history: [], sections: [] }; saveMemory(memory);
+  toast("Cleared. The next report starts from scratch.");
 });
 
 async function upload(file) {
@@ -200,10 +268,14 @@ async function upload(file) {
   drop.querySelector("h2").textContent = "Processing " + file.name + "…";
   const form = new FormData();
   form.append("file", file);
+  if (HOSTED) form.append("memory", JSON.stringify(memory));
   try {
     const res = await fetch("/api/upload", { method: "POST", body: form });
-    const data = await res.json();
+    let data;
+    try { data = await res.json(); } catch (e) { throw new Error(res.status === 413 ? "That file is too large." : "The server couldn't process this file. Please try again."); }
     if (!res.ok) throw new Error(data.error);
+    if (HOSTED) { memory = data.memory; saveMemory(memory); }
+    $("samples-box").classList.add("hidden");
     Object.assign(state, { sessionId: data.session_id, items: data.items, sections: data.sections, filename: data.filename });
     const notes = [data.filename, data.stats.offsets_removed.toLocaleString() + " offsetting or $0 lines netted out"];
     if (data.stats.imported_labels) notes.push(data.stats.imported_labels.toLocaleString() + " labels imported from the file's Section column");
@@ -284,14 +356,21 @@ $("tbody").addEventListener("change", async (e) => {
   const item = state.items.find((i) => i.id === Number(e.target.dataset.id));
   const section = e.target.value;
   try {
-    const data = await api("/api/label", { session_id: state.sessionId, commitment_item: item.commitment_item, description: item.description, section });
+    let summary = null, updated = 0;
+    if (!HOSTED) {
+      const data = await api("/api/label", { session_id: state.sessionId, commitment_item: item.commitment_item, description: item.description, section });
+      summary = data.summary; updated = data.updated;
+    } else {
+      rememberLabel(item.commitment_item, item.description, section);
+    }
     state.items.forEach((i) => {
       if (i.commitment_item === item.commitment_item && i.description === item.description) {
         i.section = section; i.label_source = "manual"; i._justLabeled = true;
+        if (HOSTED) updated++;
       }
     });
-    render(data.summary);
-    if (data.updated > 1) toast(`Labeled ${data.updated} matching lines as ${section}`);
+    render(summary || localSummary(state.items));
+    if (updated > 1) toast(`Labeled ${updated} matching lines as ${section}`);
   } catch (err) { toast(err.message, true); }
 });
 
@@ -299,13 +378,20 @@ $("add-section").addEventListener("click", async () => {
   const name = $("new-section").value.trim();
   if (!name) return;
   try {
-    const data = await api("/api/sections", { name });
-    state.sections = data.sections; $("new-section").value = ""; render(); toast(`Added section "${name}"`);
+    if (HOSTED) {
+      if (!memory.sections.includes(name)) memory.sections.push(name);
+      saveMemory(memory); state.sections = memory.sections.slice();
+    } else {
+      const data = await api("/api/sections", { name });
+      state.sections = data.sections;
+    }
+    $("new-section").value = ""; render(); toast(`Added section "${name}"`);
   } catch (err) { toast(err.message, true); }
 });
 
 $("export").addEventListener("click", async () => {
-  const res = await fetch("/api/export", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ session_id: state.sessionId }) });
+  const body = HOSTED ? { items: state.items, filename: state.filename } : { session_id: state.sessionId };
+  const res = await fetch("/api/export", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   if (!res.ok) { toast((await res.json()).error, true); return; }
   const blob = await res.blob();
   const a = document.createElement("a");

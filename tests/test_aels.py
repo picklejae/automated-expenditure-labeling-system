@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import json
 
 import pytest
 from openpyxl import Workbook, load_workbook
@@ -225,7 +226,7 @@ def test_export_has_labels_and_summary(tmp_path):
 
 @pytest.fixture
 def client(tmp_path):
-    app = create_app(db_path=str(tmp_path / "api.db"), data_dir=str(tmp_path / "data"))
+    app = create_app(db_path=str(tmp_path / "api.db"), data_dir=str(tmp_path / "data"), hosted=False)
     return app.test_client()
 
 
@@ -271,3 +272,85 @@ def test_api_unknown_session(client):
 def test_api_add_section(client):
     res = client.post("/api/sections", json={"name": "Security"})
     assert "Security" in res.get_json()["sections"]
+
+
+# ---- hosted mode (Vercel): nothing kept on the server ------------------------
+
+
+@pytest.fixture
+def hosted(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)  # any stray write would land here, not in the repo
+    return create_app(hosted=True).test_client()
+
+
+def _hosted_upload(client, tmp_path, rows, memory=None, name="report.xlsx"):
+    path = write_xlsx(tmp_path / name, rows)
+    with open(path, "rb") as f:
+        data = {"file": (io.BytesIO(f.read()), name)}
+    if memory is not None:
+        data["memory"] = json.dumps(memory)
+    return client.post("/api/upload", data=data, content_type="multipart/form-data")
+
+
+def test_hosted_memory_round_trips_through_the_browser(hosted, tmp_path):
+    res = _hosted_upload(hosted, tmp_path, [make_row("2610", "PAPER", "D1", 10)])
+    body = res.get_json()
+    assert res.status_code == 200 and body["stats"]["needs_label"] == 1
+    memory = body["memory"]
+    assert memory["history"] == [["D1", "2610", "PAPER", 10.0]]
+    assert EXCLUDED_SECTION in memory["sections"]
+
+    # The browser records the label and sends its memory with the next report
+    memory["labels"].append(["2610", "PAPER", "Supply"])
+    res = _hosted_upload(hosted, tmp_path, [make_row("2610", "PAPER", "D1", 25)], memory, "next.xlsx")
+    body = res.get_json()
+    assert body["stats"]["auto_labeled"] == 1 and body["stats"]["changed"] == 1
+    assert body["items"][0]["previous_amount"] == 10.0
+    assert ["2610", "PAPER", "Supply"] in body["memory"]["labels"]
+
+
+def test_hosted_server_forgets_between_requests(hosted, tmp_path):
+    memory = {"labels": [["2610", "PAPER", "Supply"]], "history": [], "sections": ["Security"]}
+    _hosted_upload(hosted, tmp_path, [make_row("2610", "PAPER", "D1", 10)], memory)
+    res = _hosted_upload(hosted, tmp_path, [make_row("2610", "PAPER", "D1", 10)], None, "again.xlsx")
+    body = res.get_json()
+    assert body["stats"]["auto_labeled"] == 0 and body["stats"]["new"] == 1
+    assert "Security" not in body["sections"]
+    assert not (tmp_path / "data").exists()
+
+
+def test_hosted_ignores_bad_memory(hosted, tmp_path):
+    path = write_xlsx(tmp_path / "r.xlsx", [make_row("2610", "PAPER", "D1", 10)])
+    with open(path, "rb") as f:
+        data = {"file": (io.BytesIO(f.read()), "r.xlsx"), "memory": "{not json"}
+    res = hosted.post("/api/upload", data=data, content_type="multipart/form-data")
+    assert res.status_code == 200
+
+
+def test_hosted_export_builds_workbook_from_posted_lines(hosted, tmp_path):
+    items = [{"commitment_item": "2610", "description": "PAPER", "obligation_doc": "D1",
+              "amount": 10, "section": "Supply", "label_source": "manual", "status_text": "New"},
+             {"commitment_item": "2620", "description": "FUEL", "obligation_doc": "D2",
+              "amount": "5.5", "section": EXCLUDED_SECTION, "label_source": "auto"}]
+    res = hosted.post("/api/export", json={"items": items, "filename": "SOF report.xlsx"})
+    assert res.status_code == 200
+    assert res.headers["Content-Disposition"].endswith("SOF_report_LABELED.xlsx")
+    wb = load_workbook(io.BytesIO(res.data))
+    assert wb.sheetnames == ["Summary", "Labeled"]
+    assert wb["Labeled"]["H2"].value == "Supply" and wb["Labeled"]["G3"].value == 5.5
+
+
+def test_hosted_export_without_lines_is_rejected(hosted):
+    assert hosted.post("/api/export", json={"items": "nope"}).status_code == 400
+
+
+def test_sample_reports_are_served(hosted):
+    res = hosted.get("/samples/SOF_period1.xlsx")
+    assert res.status_code == 200 and len(res.data) > 1000
+    assert hosted.get("/samples/../app.py").status_code == 404
+    assert hosted.get("/samples/secret.xlsx").status_code == 404
+
+
+def test_hosted_page_shows_demo_notice(hosted, client):
+    assert b"Please don't upload real financial data" in hosted.get("/").data
+    assert b"Please don't upload real financial data" not in client.get("/").data

@@ -152,3 +152,32 @@ class LabelStore:
     def add_section(self, name: str) -> None:
         with self._conn() as conn:
             conn.execute("INSERT OR IGNORE INTO sections (name) VALUES (?)", (name,))
+
+    # ---- whole-memory snapshot (hosted mode) --------------------------------
+
+    def dump(self) -> dict:
+        """Everything the store has learned, as plain JSON-friendly lists."""
+        return {
+            "labels": [[ci, desc, sec] for (ci, desc), sec in self.get_labels().items()],
+            "history": [[doc, ci, desc, amt] for (doc, ci, desc), amt in self.get_history().items()],
+            "sections": self.get_sections(),
+        }
+
+    def load(self, memory: dict | None) -> None:
+        """Seed the store from a snapshot produced by dump()."""
+        memory = memory or {}
+        labels = [tuple(map(str, row[:3])) for row in memory.get("labels") or [] if len(row) >= 3]
+        history = []
+        for row in memory.get("history") or []:
+            if len(row) >= 4:
+                try:
+                    history.append((str(row[0]), str(row[1]), str(row[2]), float(row[3])))
+                except (TypeError, ValueError):
+                    continue
+        if labels:
+            self.save_labels(labels)
+        if history:
+            self.save_history(history)
+        for name in memory.get("sections") or []:
+            if isinstance(name, str) and name.strip():
+                self.add_section(name.strip())
