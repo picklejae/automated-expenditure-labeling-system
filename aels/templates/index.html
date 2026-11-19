@@ -17,7 +17,6 @@
     --g9: #1b1e21;  /* text, header bar */
     --attn: #b42318;  --attn-bg: #fbeae8;   /* needs a label */
     --warn: #a15c07;  --warn-bg: #fdf1e0;   /* amount changed */
-    --mono: ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace;
     --sans: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
   }
   * { box-sizing: border-box; }
@@ -26,7 +25,7 @@
   header { background: var(--g9); color: var(--g0); padding: 14px 28px;
            display: flex; align-items: center; justify-content: space-between; gap: 16px;
            border-bottom: 3px solid var(--g7); }
-  header h1 { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
+  header h1 { margin: 0; font-size: 15px; font-weight: 600; }
   header p { margin: 3px 0 0; color: var(--g3); font-size: 12.5px; }
   main { max-width: 1180px; margin: 0 auto; padding: 22px 20px 60px; }
   .hidden { display: none !important; }
@@ -35,7 +34,7 @@
   button:hover { border-color: var(--g5); }
   button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--g9); outline-offset: 1px; }
   button.primary { background: var(--g9); border-color: var(--g9); color: var(--g0); font-weight: 600;
-                   text-transform: uppercase; letter-spacing: .08em; font-size: 12.5px; }
+                   font-size: 13px; }
   button.primary:hover { background: var(--g7); }
   button.ghost { background: transparent; color: var(--g0); border-color: var(--g5); }
   button:disabled { opacity: .5; cursor: default; }
@@ -43,15 +42,15 @@
   .drop { display: block; border: 1px dashed var(--g5); border-radius: 2px; background: var(--g0);
           padding: 56px 20px; text-align: center; cursor: pointer; }
   .drop:hover, .drop.over { border-color: var(--g9); background: var(--g1); }
-  .drop h2 { margin: 0 0 6px; font-size: 16px; font-weight: 650; }
+  .drop h2 { margin: 0 0 6px; font-size: 16px; font-weight: 600; }
   .drop p { margin: 0; color: var(--g5); }
 
-  .label { font-size: 11.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--g5); }
+  .label { font-size: 12px; font-weight: 600; color: var(--g5); }
 
   .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
   .stat { background: var(--g0); border: 1px solid var(--g3); border-top: 3px solid var(--g3);
           border-radius: 2px; padding: 12px 16px; }
-  .stat .n { font-size: 26px; font-weight: 700; font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--g7); }
+  .stat .n { font-size: 21px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--g7); }
   .stat .l { margin-top: 2px; }
   .stat.attn { border-top-color: var(--attn); background: var(--attn-bg); }
   .stat.attn .n { color: var(--attn); }
@@ -64,22 +63,22 @@
   .tab { border: 0; border-right: 1px solid var(--g3); border-radius: 0; background: none;
          padding: 11px 16px; color: var(--g5); font-weight: 600; font-size: 13px; }
   .tab.active { background: var(--g0); color: var(--g9); box-shadow: inset 0 3px 0 var(--g9); margin-bottom: -1px; }
-  .tab-attn { color: var(--g9); font-weight: 700; }
+  .tab-attn { color: var(--g9); }
   .tab-attn.active { box-shadow: inset 0 3px 0 var(--attn); }
   .badge { display: inline-block; min-width: 22px; padding: 1px 6px; margin-left: 6px; border-radius: 2px;
-           background: var(--g2); color: var(--g7); font-size: 12px; font-family: var(--mono); text-align: center; }
-  .badge.attn { background: var(--attn); color: var(--g0); font-weight: 700; }
+           background: var(--g2); color: var(--g7); font-size: 12px; text-align: center; font-variant-numeric: tabular-nums; }
+  .badge.attn { background: var(--attn); color: var(--g0); font-weight: 600; }
   .badge.attn:empty, .badge.attn.zero { background: var(--g2); color: var(--g7); }
   .table-wrap { max-height: 560px; overflow: auto; }
   table { width: 100%; border-collapse: collapse; }
   th, td { padding: 8px 12px; border-bottom: 1px solid var(--g2); text-align: left; vertical-align: middle; }
-  th { position: sticky; top: 0; background: var(--g1); border-bottom-color: var(--g3); font-size: 11.5px; color: var(--g5);
-       text-transform: uppercase; letter-spacing: .08em; font-weight: 600; z-index: 1; }
+  th { position: sticky; top: 0; background: var(--g1); border-bottom-color: var(--g3); font-size: 12px; color: var(--g5);
+       font-weight: 600; z-index: 1; }
   tbody tr:hover td { background: var(--g1); }
-  td.num, th.num { text-align: right; font-family: var(--mono); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  th.num { font-family: var(--sans); font-size: 11.5px; }
-  td.date { white-space: nowrap; font-family: var(--mono); font-size: 13px; color: var(--g7); }
-  td.code { font-family: var(--mono); font-size: 12.5px; color: var(--g5); white-space: nowrap; }
+  td.num, th.num { text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  th.num { font-size: 12px; }
+  td.date { white-space: nowrap; font-size: 13px; color: var(--g7); }
+  td.code { font-size: 12.5px; color: var(--g5); white-space: nowrap; }
   tr.done td { opacity: .45; }
   select { font: inherit; padding: 5px 6px; border: 1px solid var(--g3); border-radius: 2px; min-width: 130px; background: var(--g0); color: var(--g9); }
   .pill { display: inline-block; padding: 1px 7px; border-radius: 2px; font-size: 12px; font-weight: 600; }
@@ -87,7 +86,7 @@
   .pill.manual { background: var(--g0); color: var(--g9); border: 1px solid var(--g7); }
   .pill.none { background: var(--attn-bg); color: var(--attn); }
   .pill.new { background: var(--g0); color: var(--g5); border: 1px solid var(--g3); margin-left: 6px;
-              text-transform: uppercase; letter-spacing: .06em; font-size: 10.5px; }
+              font-size: 11px; }
   .chg { color: var(--warn); font-weight: 600; }
   .empty { padding: 40px; text-align: center; color: var(--g5); }
 
@@ -95,8 +94,8 @@
   aside h3 { margin: 0 0 8px; }
   .totals div { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px solid var(--g2);
                 font-variant-numeric: tabular-nums; }
-  .totals div span:last-child { font-family: var(--mono); font-size: 13px; }
-  .totals div.grand { font-weight: 700; border-top: 2px solid var(--g9); border-bottom: 0; padding-top: 8px; margin-top: 2px; }
+  .totals div span:last-child { font-size: 13px; }
+  .totals div.grand { font-weight: 600; border-top: 2px solid var(--g9); border-bottom: 0; padding-top: 8px; margin-top: 2px; }
   .totals div.excluded { color: var(--g5); border-top: 1px dashed var(--g3); border-bottom: 0; margin-top: 8px; padding-top: 8px; }
   .totals small { color: var(--g5); }
   .add { display: flex; gap: 6px; margin-top: 14px; }

@@ -4,7 +4,7 @@ A locally run web application that automates the biweekly reconciliation of a un
 
 **Live demo:** [fund-recon.vercel.app](https://fund-recon.vercel.app). Try it in the browser with the two fictional sample reports; no install needed.
 
-![Screenshot: a 1,039-line report with 1,026 lines labeled automatically, 12 new lines awaiting review, 11 changed amounts, and $26,731 in misattributed charges excluded from the unit total](docs/screenshot.png)
+![Screenshot: a 1,039-line report with 1,026 lines labeled automatically, 13 lines awaiting a label, 11 changed amounts, and $26,731 in misattributed charges excluded from the unit total](docs/screenshot.png)
 
 ---
 
